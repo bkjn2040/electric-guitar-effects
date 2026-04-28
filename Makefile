@@ -1,7 +1,7 @@
 # Variables
 CC = gcc
-CFLAGS = -Wall -O3 $(shell pkg-config --cflags jack)
-LIBS = $(shell pkg-config --libs jack)
+CFLAGS = -Wall -O3 $(shell pkg-config --cflags jack sdl2)
+LIBS = $(shell pkg-config --libs jack sdl2)
 TARGET = guitar_fx
 SRC = main.c
 

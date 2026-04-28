@@ -9,6 +9,8 @@ pkgs.mkShell {
 
     # Audio Libraries
     libjack2
+
+    SDL2
     
     # Optional: Useful for debugging/testing
     jack2
