@@ -4,7 +4,7 @@ CFLAGS = -Wall -O3 $(shell pkg-config --cflags jack sdl2)
 LIBS = $(shell pkg-config --libs jack sdl2)
 
 # Directory Names
-SRC_DIR = .
+SRC_DIR = src
 BUILD_DIR = build
 
 # Files
