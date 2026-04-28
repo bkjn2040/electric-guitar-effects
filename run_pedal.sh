@@ -22,7 +22,7 @@ fi
 # echo "🚀 Starting $APP_NAME with buffer $BUFFER_SIZE..."
 echo "🚀 Starting $APP_NAME..."
 # PIPEWIRE_LATENCY="$BUFFER_SIZE/$SAMPLE_RATE" ./$APP_NAME &
-./$APP_NAME &
+./build/$APP_NAME &
 
 # 3. Wait a moment for the JACK ports to actually appear
 sleep 1.5

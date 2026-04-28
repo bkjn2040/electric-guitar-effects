@@ -2,19 +2,32 @@
 CC = gcc
 CFLAGS = -Wall -O3 $(shell pkg-config --cflags jack sdl2)
 LIBS = $(shell pkg-config --libs jack sdl2)
-TARGET = guitar_fx
-SRC = main.c
+
+# Directory Names
+SRC_DIR = .
+BUILD_DIR = build
+
+# Files
+TARGET = $(BUILD_DIR)/guitar_fx
+SRCS = main.c
+# This converts "main.c" into "build/main.o"
+OBJS = $(SRCS:%.c=$(BUILD_DIR)/%.o)
 
 # Default target
 all: $(TARGET)
 
-# Link the executable
-$(TARGET): $(SRC)
-	$(CC) $(CFLAGS) -o $(TARGET) $(SRC) $(LIBS)
+# Rule to link the final executable
+$(TARGET): $(OBJS)
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(OBJS) -o $(TARGET) $(LIBS)
+
+# Rule to compile source files into object files
+$(BUILD_DIR)/%.o: $(SRC_DIR)/%.c
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
 
 # Clean up build artifacts
 clean:
-	rm -f $(TARGET)
+	rm -rf $(BUILD_DIR)
 
-# Phony targets (not actual files)
 .PHONY: all clean
