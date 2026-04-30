@@ -1,3 +1,5 @@
+#include "dsp.h"
+
 #include <stdio.h>
 #include <unistd.h>
 #include <stdlib.h>
@@ -11,37 +13,12 @@
 // --- Configuration ---
 #define WIN_WIDTH  1024
 #define WIN_HEIGHT 600
-#define SCOPE_SIZE 1024 // Number of samples visualized on screen
+#define CLIENT_NAME "sdl_viz"
 
-// --- Visualization "Bridge" ---
-// This is the shared data between the JACK thread and the SDL thread.
-// Using a simple static array here. For robust apps, use a ring buffer.
-float scope_buffer[SCOPE_SIZE];
-jack_port_t* input_port;
-jack_port_t* output_port;
-jack_client_t* client;
-
-// --- JACK Process Callback ---
-// Runs in a high-priority, real-time thread. DO NOT CALL SDL FUNCTIONS HERE.
-int process(jack_nframes_t nframes, void *arg) {
-  float* in = (float*)jack_port_get_buffer(input_port, nframes);
-  float* out = (float*)jack_port_get_buffer(output_port, nframes);
-
-  // 1. "Bridge" Handoff: Capture a snapshot for visualization.
-  // We only capture what fits in the scope window. This decouples timing.
-  if (nframes >= SCOPE_SIZE) {
-    // Option A: If JACK buffer is large enough, copy just a segment.
-    memcpy(scope_buffer, in, SCOPE_SIZE * sizeof(float));
-  } else {
-    // Option B: If JACK buffer is smaller than scope, shifting is needed.
-    // For simplicity in this example, we just copy the first available samples.
-    // The wave might look "jumpy" without a trigger mechanism (ref. Q#10).
-    memcpy(scope_buffer, in, nframes * sizeof(float));
-  }
-
-  // 2. Passthrough (Optional DSP here: out[i] = in[i] * distortion;)
-  memcpy(out, in, nframes * sizeof(float));
-
+int init_buffer(struct buffer_t* buffer, size_t size) {
+  buffer->buffer = calloc(size, sizeof(float));
+  buffer->size = size;
+  
   return 0;
 }
 
@@ -81,45 +58,28 @@ void draw_oscilloscope(SDL_Renderer* renderer, float* buffer, int size) {
   SDL_RenderPresent(renderer);
 }
 
-// Cleanup JACK gracefully
-void shutdown_jack(int sig) {
-  if (client) {
-    printf("\nShutting down JACK...\n");
-    jack_client_close(client);
-  }
-  exit(0);
-}
-
 // --- Main Function (SDL Initialization & Control Loop) ---
 int main(int argc, char *argv[]) {
-  signal(SIGINT, shutdown_jack); // Handle Ctrl+C
-
   // --- 1. Initialize JACK ---
-  const char* client_name = "sdl_viz";
-  jack_options_t options = JackNullOption;
-  jack_status_t status;
-
-  client = jack_client_open(client_name, options, &status);
-  if (!client) {
-    fprintf(stderr, "jack_client_open() failed, status = 0x%2.0x\n", status);
-    if (status & JackServerFailed) fprintf(stderr, "Unable to connect to JACK server\n");
+  struct client_t client = {0};
+  if (init_jack_client(&client, CLIENT_NAME) < 0) {
     return 1;
   }
 
-  // Register callbacks and ports
-  jack_set_process_callback(client, process, 0);
-  input_port = jack_port_register(client, "input", JACK_DEFAULT_AUDIO_TYPE, JackPortIsInput, 0);
-  output_port = jack_port_register(client, "output", JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput, 0);
+  struct buffer_t buffer = {0};
+  init_buffer(&buffer, SCOPE_SIZE);
 
-  // Initial clear of the visualization buffer
-  memset(scope_buffer, 0, SCOPE_SIZE * sizeof(float));
-
-  // Activate the client
-  if (jack_activate(client)) {
-    fprintf(stderr, "Cannot activate client\n");
+  struct process_args_t args = {0};
+  if (client.register_process(&client, &args, &buffer) < 0) {
     return 1;
   }
-  printf("JACK client active: '%s'. Connect ports in QjackCtl/Helvum.\n", client_name);
+ 
+  // Start client
+  if (client.start(&client) < 0) {
+    return 1;
+  }
+
+  printf("JACK client active: '%s'. Connect ports in QjackCtl/Helvum.\n", CLIENT_NAME);
 
   // --- 2. Initialize SDL2 ---
   if (SDL_Init(SDL_INIT_VIDEO) < 0) {
@@ -146,7 +106,7 @@ int main(int argc, char *argv[]) {
     }
 
     // Draw the visualization (using the data dropped off by the JACK thread)
-    draw_oscilloscope(renderer, scope_buffer, SCOPE_SIZE);
+    draw_oscilloscope(renderer, buffer.buffer, buffer.size);
 
     // We use SDL_RENDERER_PRESENTVSYNC, so we don't need a manual SDL_Delay here.
   }
@@ -156,7 +116,7 @@ int main(int argc, char *argv[]) {
   SDL_DestroyRenderer(renderer);
   SDL_DestroyWindow(window);
   SDL_Quit();
-  jack_client_close(client);
+  jack_client_close(client.handle);
 
   return 0;
 }

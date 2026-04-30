@@ -9,7 +9,10 @@ BUILD_DIR = build
 
 # Files
 TARGET = $(BUILD_DIR)/guitar_fx
-SRCS = main.c
+SRCS = $(SRC_DIR)/main.c \
+       $(SRC_DIR)/dsp.c \
+       $(SRC_DIR)/dsp.h
+
 # This converts "main.c" into "build/main.o"
 OBJS = $(SRCS:%.c=$(BUILD_DIR)/%.o)
 
