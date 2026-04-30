@@ -10,12 +10,16 @@ pkgs.mkShell {
     # Audio Libraries
     libjack2
 
+    # Graphics Libraries
     SDL2
     
     # Optional: Useful for debugging/testing
     jack2
     qjackctl
     alsa-utils
+
+    # Debugger
+    gdb
   ];
 
   shellHook = ''
